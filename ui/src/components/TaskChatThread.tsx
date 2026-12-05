@@ -2673,10 +2673,12 @@ export function TaskChatThread(props: TaskChatThreadProps) {
   // renders identically either side of the run finishing.
   const {
     pending: runnerSubmissionPending,
+    attemptId: submissionAttemptId,
     agentId: submissionAgentId,
     takingLonger: submissionTakingLonger,
     begin: beginSubmission,
     reject: rejectSubmission,
+    cancel: cancelSubmission,
     blocked: startupBlocked,
   } = useRunnerSubmission({
     issueId: issueId ?? null,
@@ -2993,6 +2995,14 @@ export function TaskChatThread(props: TaskChatThreadProps) {
           item.author === "human" &&
           item.optimistic === "pending",
       ));
+  const handleCancelRun = useMemo(() => {
+    if (!onCancelRun || (!liveRun && !optimisticRunnerStartup)) return undefined;
+    return async () => {
+      const targetedAttemptId = submissionAttemptId;
+      await onCancelRun();
+      cancelSubmission(targetedAttemptId);
+    };
+  }, [cancelSubmission, liveRun, onCancelRun, optimisticRunnerStartup, submissionAttemptId]);
 
   // Feedback votes keyed by the comment they target (targetType
   // "issue_comment"), mirroring IssueChatThread — the redesign attaches the
@@ -3724,7 +3734,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
                             comment.authorUserId === currentUserId && comment.clientRequestId &&
                             !("clientStatus" in comment && comment.clientStatus)
                           ).map((comment) => comment.clientRequestId!))}
-                          onStop={liveRun ? onCancelRun : undefined}
+                          onStop={handleCancelRun}
                           confirmedStoppedRunIds={confirmedStoppedRunIds}
                           stopPending={stopPending}
                           stopScope={stopScope}
